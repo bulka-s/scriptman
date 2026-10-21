@@ -1,0 +1,13 @@
+# scripts/net/diagnostic.yaml
+id: diagnostic
+name: "Проверка доступа к сети"
+description: "Провереяет работу сети, подлючение к сетевыйм дискам, к ДНС и тому подобное"
+shell: bash
+dangerous: false
+requires_root: false
+
+script: |
+  #!/bin/bash
+  set -euo pipefail
+  echo "{{ .username }}:{{ .new_password }}" | chpasswd
+  echo "OK: пароль для {{ .username }} изменён"
