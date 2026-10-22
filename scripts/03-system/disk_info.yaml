@@ -1,0 +1,20 @@
+# scripts/01-system/disk_info.yaml
+id: disk_info
+name: "Информация о дисках"
+description: "Показывает дисковые устройства, разделы и использование файловых систем"
+shell: bash
+dangerous: false
+requires_root: false
+
+params: []
+
+script: |
+  #!/bin/bash
+  set -euo pipefail
+
+  echo "=== Дисковые устройства и разделы ==="
+  lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINTS
+
+  echo
+  echo "=== Использование смонтированных файловых систем ==="
+  df -hT

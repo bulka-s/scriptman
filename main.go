@@ -1,11 +1,13 @@
 package main
 
 import (
+	"bufio"
 	"embed"
 	"flag"
 	"fmt"
 	"os"
 	"sort"
+	"strings"
 
 	"scriptman/internal/registry"
 	"scriptman/internal/runner"
@@ -18,6 +20,9 @@ func main() {
 	listOnly := flag.Bool("l", false, "показать спимсок скриптов")
 	debugRender := flag.String("debug-render", "", "показать отрендеренный скрипт по ID")
 	runID := flag.String("run", "", "запустить скрипт по id")
+	params := kvFlag{}
+	flag.Var(params, "p", "параметр скрипта, можно несколько: -p name=value")
+
 	flag.Parse()
 
 	scripts, err := registry.LoadEmbedded(embeddedScripts, "scripts")
@@ -62,23 +67,71 @@ func main() {
 	}
 
 	if *runID != "" {
-		for _, s := range scripts {
-			if s.ID == *runID {
-				values := map[string]string{}
-				for _, p := range s.Params {
-					if p.Default != "" {
-						values[p.Name] = p.Default
-					}
-				}
-				if err := runner.Run(s, values); err != nil {
-					fmt.Fprintln(os.Stderr, "ошибка запуска: ", err)
-					os.Exit(1)
-				}
-				return
+		var target *registry.Script
+		for i := range scripts {
+			if scripts[i].ID == *runID {
+				target = &scripts[i]
+				break
 			}
 		}
-		fmt.Fprintf(os.Stderr, "скрипт %q не найден\n", *runID)
-		os.Exit(1)
+		if target == nil {
+			fmt.Fprintf(os.Stderr, "скрипт не найден\n", *runID)
+		}
+
+		if target.RequiresRoot && os.Getegid() != 0 {
+			fmt.Fprintf(os.Stderr, "скрипт %q требует root (запусти через sudo)\n", target.ID)
+			os.Exit(1)
+		}
+
+		values := map[string]string{}
+		for _, p := range target.Params {
+			if p.Default != "" {
+				values[p.Name] = p.Default
+			}
+		}
+		for k, v := range params {
+			values[k] = v
+		}
+
+		for _, p := range target.Params {
+			if v, ok := values[p.Name]; ok && v == "@stdin" {
+				fmt.Fprintf(os.Stderr, "%s (%s): ", p.Label, p.Name)
+				line, err := readLine()
+				if err != nil {
+					fmt.Fprintln(os.Stderr, "ошибка чтения: ", err)
+					os.Exit(1)
+				}
+				values[p.Name] = line
+			}
+		}
+
+		var missing []string
+		for _, p := range target.Params {
+			if p.Required {
+				if v, ok := values[p.Name]; !ok || v == "" {
+					missing = append(missing, p.Name)
+				}
+			}
+		}
+		if len(missing) > 0 {
+			fmt.Fprintf(os.Stderr, "не заданы обязательные параметры: %s\n", strings.Join(missing, ", "))
+			os.Exit(1)
+		}
+
+		if target.Dangerous {
+			fmt.Fprintf(os.Stderr, "ОПАСНО: %s\nВведи YES для подтверждения: ", target.Name)
+			line, err := readLine()
+			if err != nil || line != "YES" {
+				fmt.Fprintf(os.Stderr, "отменено")
+				os.Exit(1)
+			}
+		}
+		if err := runner.Run(*target, values); err != nil {
+			fmt.Fprintf(os.Stderr, "ошибка запуска:", err)
+			os.Exit(1)
+		}
+
+		return
 	}
 
 	if *listOnly {
@@ -105,4 +158,26 @@ func printList(scripts []registry.Script) {
 		}
 		fmt.Printf(" %-20s %s%s\n", s.ID, s.Name, root)
 	}
+}
+
+type kvFlag map[string]string
+
+func (k kvFlag) String() string { return "" }
+
+func (k kvFlag) Set(v string) error {
+	parts := strings.SplitN(v, "=", 2)
+	for len(parts) != 2 {
+		return fmt.Errorf("ожидаеться name=value, получено %q", v)
+	}
+	k[parts[0]] = parts[1]
+	return nil
+}
+
+func readLine() (string, error) {
+	r := bufio.NewReader(os.Stdin)
+	line, err := r.ReadString('\n')
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimRight(line, "\r\n"), nil
 }
