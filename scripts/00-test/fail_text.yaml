@@ -1,0 +1,8 @@
+id: fail_test
+name: "Тест ошибки"
+shell: bash
+script: |
+  #!/bin/bash
+  echo "до ошибки"
+  false
+  echo "после ошибки — НЕ ДОЛЖНО появиться"

@@ -1,0 +1,23 @@
+# scripts/01-users/reset_password.yaml
+id: reset_base
+name: "Установка базовых настроек"
+description: "Сбрасывает пароль локального пользователя через chpasswd"
+shell: bash
+dangerous: true
+requires_root: true
+
+params:
+  - name: username
+    label: "Имя пользователя"
+    type: string
+    required: true
+  - name: new_password
+    label: "Новый пароль"
+    type: password
+    required: true
+
+script: |
+  #!/bin/bash
+  set -euo pipefail
+  echo "{{ .username }}:{{ .new_password }}" | chpasswd
+  echo "OK: пароль для {{ .username }} изменён"

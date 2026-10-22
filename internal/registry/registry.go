@@ -112,10 +112,9 @@ func Validate(scripts []Script) error {
 				errs = append(errs, fmt.Errorf("%s: параметр без name", s.Source))
 			}
 			if p.Type == "choice" && len(p.Choices) == 0 {
-				errs = append(errs, fmt.Errorf("%s: параметр %q с type=choice без choices", s.Source, p.Name)) 
+				errs = append(errs, fmt.Errorf("%s: параметр %q с type=choice без choices", s.Source, p.Name))
 			}
 		}
 	}
 	return errors.Join(errs...)
 }
-
