@@ -11,6 +11,9 @@ import (
 
 	"scriptman/internal/registry"
 	"scriptman/internal/runner"
+	"scriptman/internal/ui"
+
+	tea "github.com/charmbracelet/bubbletea"
 )
 
 //go:embed all:scripts
@@ -139,7 +142,11 @@ func main() {
 		return
 	}
 
-	fmt.Printf("scriptman: используй -l для списка (TUI будет позже)")
+	p := tea.NewProgram(ui.New(scripts), tea.WithAltScreen())
+	if _, err := p.Run(); err != nil {
+		fmt.Fprintln(os.Stderr, "tui:", err)
+		os.Exit(1)
+	}
 }
 
 func printList(scripts []registry.Script) {
