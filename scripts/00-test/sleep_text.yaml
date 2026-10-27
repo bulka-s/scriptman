@@ -1,5 +1,0 @@
-id: sleep_test
-name: "Тест ps"
-shell: bash
-script: |
-  sleep 30

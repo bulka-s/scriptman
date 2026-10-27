@@ -1,0 +1,16 @@
+id: delete
+name: "Удалить пользователя"
+description: "Удаляет пользователя и его домашнюю папку"
+shell: bash
+requires_root: true
+dangerous: true
+params:
+  - name: username
+    label: "Имя пользователя"
+    type: string
+    required: true
+script: |
+  #!/bin/bash
+  set -e
+  userdel -r "{{ .username }}"
+  echo "Пользователь {{ .username }} удалён"

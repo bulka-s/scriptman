@@ -1,0 +1,16 @@
+id: set_proxy
+name: "Прописать системный прокси"
+description: "Записывает http_proxy/https_proxy в /etc/environment"
+shell: bash
+requires_root: true
+params:
+  - name: proxy_url
+    label: "Прокси (например http://proxy.company.ru:8080)"
+    type: string
+    required: true
+script: |
+  #!/bin/bash
+  set -e
+  echo "http_proxy={{ .proxy_url }}" >> /etc/environment
+  echo "https_proxy={{ .proxy_url }}" >> /etc/environment
+  echo "Прокси прописан. Перелогиньтесь или выполните: source /etc/environment"

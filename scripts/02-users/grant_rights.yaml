@@ -1,0 +1,20 @@
+id: grant_rights
+name: "Выдать права (добавить в группу)"
+description: "Добавляет пользователя в указанную дополнительную группу"
+shell: bash
+requires_root: true
+dangerous: true
+params:
+  - name: username
+    label: "Имя пользователя"
+    type: string
+    required: true
+  - name: group
+    label: "Группа (например sudo)"
+    type: string
+    required: true
+script: |
+  #!/bin/bash
+  set -e
+  usermod -aG "{{ .group }}" "{{ .username }}"
+  echo "{{ .username }} добавлен в группу {{ .group }}"

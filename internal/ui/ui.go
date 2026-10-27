@@ -31,8 +31,25 @@ type model struct {
 	inputs  []textinput.Model
 	focus   int
 
-	result string
+	output []string
 	err    error
+
+	stream *runner.Stream
+}
+
+type lineMsg string
+
+type doneMsg struct{ err error }
+
+// nextLine читает одну строку из канала; если канал закрыт — doneMsg
+func nextLine(st *runner.Stream) tea.Cmd {
+	return func() tea.Msg {
+		line, ok := <-st.Lines
+		if !ok {
+			return doneMsg{err: <-st.Done}
+		}
+		return lineMsg(line)
+	}
 }
 
 func New(scripts []registry.Script) model {
@@ -48,12 +65,18 @@ type runDoneMsg struct {
 	err    error
 }
 
-func runScript(s registry.Script, values map[string]string) tea.Cmd {
+func startScript(s registry.Script, values map[string]string) tea.Cmd {
 	return func() tea.Msg {
-		out, err := runner.RunCapture(s, values)
-		return runDoneMsg{output: out, err: err}
+		st, err := runner.RunStream(s, values)
+		if err != nil {
+			return doneMsg{err: err}
+		}
+		// запоминаем стрим через замыкание — вернём его в Update через спец. сообщение
+		return streamStartedMsg{st: st}
 	}
 }
+
+type streamStartedMsg struct{ st *runner.Stream }
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
@@ -74,12 +97,24 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// любая клавиша → назад в список
 			m.state = screenList
 			m.current = nil
-			m.result = ""
 			m.err = nil
 		}
-	case runDoneMsg:
-		m.result = msg.output
+	case streamStartedMsg:
+		m.stream = msg.st
+		m.output = nil
+		m.err = nil
+		m.state = screenRunning
+		return m, nextLine(m.stream)
+
+	case lineMsg:
+		if m.stream != nil {
+			m.output = append(m.output, string(msg))
+			return m, nextLine(m.stream)
+		}
+
+	case doneMsg:
 		m.err = msg.err
+		m.stream = nil
 		m.state = screenResult
 	}
 	return m, nil
@@ -111,7 +146,7 @@ func (m model) updateList(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 				m.state = screenConfirm
 			} else {
 				m.state = screenRunning
-				return m, runScript(*s, map[string]string{})
+				return m, startScript(*s, map[string]string{})
 			}
 		} else {
 			m.state = screenParams
@@ -180,7 +215,7 @@ func (m model) updateParams(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		values := m.collectValues()
 		m.state = screenRunning
-		return m, runScript(*m.current, values)
+		return m, startScript(*m.current, values)
 	}
 
 	var cmd tea.Cmd
@@ -201,7 +236,7 @@ func (m model) updateConfirm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "y", "Y":
 		values := m.collectValues()
 		m.state = screenRunning
-		return m, runScript(*m.current, values)
+		return m, startScript(*m.current, values)
 	case "n", "N", "esc", "q":
 		m.state = screenList
 		m.current = nil
@@ -286,7 +321,11 @@ func (m model) viewConfirm() string {
 }
 
 func (m model) viewRunning() string {
-	return "Выполняется " + titleStyle.Render(m.current.Name) + " ..."
+	var b strings.Builder
+	b.WriteString(titleStyle.Render("Выполняется: "+m.current.Name) + "\n\n")
+	b.WriteString(strings.Join(m.output, "\n"))
+	b.WriteString("\n\n" + helpStyle.Render("Ctrl+C — прервать (пока не реализовано)"))
+	return b.String()
 }
 
 func (m model) viewResult() string {
@@ -296,7 +335,7 @@ func (m model) viewResult() string {
 		header = errorStyle.Render("Ошибка: " + m.current.Name)
 	}
 	b.WriteString(titleStyle.Render(header) + "\n\n")
-	b.WriteString(m.result)
+	b.WriteString(strings.Join(m.output, "\n"))
 	if m.err != nil {
 		b.WriteString("\n\n" + errorStyle.Render(m.err.Error()))
 	}

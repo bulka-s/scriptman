@@ -1,0 +1,13 @@
+id: list
+name: "Список пользователей"
+description: "Показывает пользователей (UID >= 1000) и их группы"
+shell: bash
+script: |
+  #!/bin/bash
+  awk -F: '$3 >= 1000 && $3 < 65534 {print $1 " (UID:" $3 ")"}' /etc/passwd
+  echo
+  echo "=== Группы каждого ==="
+  for u in $(awk -F: '$3 >= 1000 && $3 < 65534 {print $1}' /etc/passwd); do
+    echo -n "$u: "
+    groups "$u" | cut -d: -f2
+  done

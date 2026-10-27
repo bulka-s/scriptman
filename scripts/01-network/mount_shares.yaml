@@ -1,0 +1,28 @@
+id: mount_shares
+name: "Подключить сетевые диски"
+description: "Монтирует CIFS шару в /mnt/share"
+shell: bash
+requires_root: true
+params:
+  - name: server
+    label: "Сервер (например 192.168.1.10)"
+    type: string
+    required: true
+  - name: share
+    label: "Имя шары"
+    type: string
+    required: true
+  - name: user
+    label: "Пользователь"
+    type: string
+    required: true
+  - name: password
+    label: "Пароль"
+    type: password
+    required: true
+script: |
+  #!/bin/bash
+  set -e
+  mkdir -p /mnt/share
+  mount -t cifs "//{{ .server }}/{{ .share }}" /mnt/share -o username={{ .user }},password={{ .password }}
+  echo "Смонтировано: //{{ .server }}/{{ .share }} -> /mnt/share"

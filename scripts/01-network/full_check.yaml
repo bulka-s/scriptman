@@ -1,0 +1,29 @@
+id: full_check
+name: "Полная проверка сети"
+description: "Запускает диагностику интерфейсов, маршрутов и DNS"
+shell: bash
+script: |
+  #!/bin/bash
+  echo "=== IP адреса ==="
+  ip -br a
+  echo
+  echo "=== Маршруты ==="
+  ip r
+  echo
+  echo "=== DNS конфиг ==="
+  cat /etc/resolv.conf
+  echo
+
+  # Извлекаем DNS-серверы из resolv.conf
+  DNS_SERVERS=$(awk '/^nameserver/ {print $2}' /etc/resolv.conf)
+
+  if [ -z "$DNS_SERVERS" ]; then
+    echo "!!! В /etc/resolv.conf не найдено ни одного nameserver"
+  else
+    echo "=== Проверка связи с DNS-серверами ==="
+    for dns in $DNS_SERVERS; do
+      echo "--- Пинг $dns ---"
+      ping -c 3 "$dns"
+      echo
+    done
+  fi
